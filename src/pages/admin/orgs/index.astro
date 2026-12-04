@@ -132,12 +132,25 @@ const t = useTranslations(DEFAULT_LANG);
     interface Org {
       id: string;
       region: string;
+      name: string;
+      translations: Record<string, { name?: string }>;
+      /** The languages its region supports: the name may be given in each. */
+      translation_languages: string[];
       display_name: string;
       school: { id: number; code: string; name: string } | null;
       is_active: boolean;
       features: Record<Feature, boolean>;
       admins: { id: string; email: string; display_name: string }[];
       member_count: number;
+    }
+
+    /** A language as the page language names it ("繁體中文（台灣）"), or its code when the browser does not know it. */
+    function languageLabel(code: string): string {
+      try {
+        return new Intl.DisplayNames([window.__getLang()], { type: 'language' }).of(code) ?? code;
+      } catch {
+        return code;
+      }
     }
 
     const PAGE_SIZE = 20;
@@ -338,6 +351,49 @@ const t = useTranslations(DEFAULT_LANG);
       featureHint.style.marginBottom = 'var(--space-3)';
       featureHint.textContent = window.__t('orgAdmin.featuresHint');
 
+      // The name in other languages: pages in a language without one show the name it was created with.
+      const nameLabel = document.createElement('p');
+      nameLabel.className = 'form-label';
+      nameLabel.style.marginTop = 'var(--space-3)';
+      nameLabel.textContent = window.__t('orgAdmin.translations');
+      const nameHint = document.createElement('p');
+      nameHint.style.color = 'var(--muted)';
+      nameHint.style.fontSize = 'var(--text-xs)';
+      nameHint.style.marginBottom = 'var(--space-2)';
+      nameHint.textContent = window.__t('orgAdmin.translationsHint', { name: org.name });
+      const nameForm = document.createElement('form');
+      nameForm.style.marginBottom = 'var(--space-3)';
+      const nameInputs = (org.translation_languages ?? []).map((code) => {
+        const wrap = document.createElement('label');
+        wrap.style.cssText = 'display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2);';
+        const text = document.createElement('span');
+        text.style.cssText = 'flex: none; min-width: 9rem; font-size: var(--text-sm); color: var(--muted);';
+        text.textContent = languageLabel(code);
+        const input = document.createElement('input');
+        input.className = 'form-input';
+        input.style.flex = '1';
+        input.maxLength = 50;
+        input.value = org.translations?.[code]?.name ?? '';
+        input.placeholder = org.name;
+        wrap.append(text, input);
+        nameForm.append(wrap);
+        return { code, input };
+      });
+      const nameSave = document.createElement('button');
+      nameSave.type = 'submit';
+      nameSave.className = 'btn btn-secondary btn-sm';
+      nameSave.textContent = window.__t('orgAdmin.saveTranslations');
+      nameForm.append(nameSave);
+      nameForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const translations = Object.fromEntries(nameInputs.map(({ code, input }) => [code, { name: input.value.trim() }]));
+        const failure = await change(li, mainApi<Org>(`/admin/organizations/${org.id}`, { method: 'PATCH', body: { translations } }));
+        if (failure) {
+          $('orgs-error').textContent = failure;
+          show('orgs-error', true);
+        }
+      });
+
       const foot = document.createElement('div');
       foot.className = 'org-detail-foot';
       const status = document.createElement('span');
@@ -365,7 +421,9 @@ const t = useTranslations(DEFAULT_LANG);
       });
       foot.append(status, toggle);
 
-      detail.append(label, chips, add, featureLabel, featureBox, featureHint, foot);
+      detail.append(label, chips, add, featureLabel, featureBox, featureHint);
+      if (nameInputs.length) detail.append(nameLabel, nameHint, nameForm);
+      detail.append(foot);
       li.append(row, detail);
       return li;
     }
