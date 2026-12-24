@@ -58,6 +58,10 @@ Staff of the event's region can delete it from the bottom of its edit page (`DEL
 
 Everyone who drew in an event is a participant. Staff can also add someone by hand — by scanning their member pass or by the member ID under its QR code — without a draw, which uses none of their draws. Each participant's records can be edited one by one: change the prize a record gave (stock follows; a prize with none left is refused) or delete a record (its prize goes back in stock). Removing a participant deletes all their records in the event in one transaction and lets them draw again. The admin list shows each event's participant count.
 
+## Deleted accounts
+
+When someone deletes their account on the main site, it calls `MemberData.erase(<user id>)` here (`src/worker.ts`, over RPC through its `EVENT` service binding; no public address reaches it). Their draw records lose the name, the masked email and the member ID, in every event. The records stay without them, so participant counts and prize stock still add up; the participants list shows "Member".
+
 ## Region permissions
 
 As on the main site: an admin manages every region; other staff manage only the regions the main site grants them (`staff_managed_regions`, returned as `managed_regions` by `/api/v1/auth/me`). The admin pages list, open and accept events only in those regions — anything else answers 404 (or 403 `region_forbidden` when creating or moving an event there) — and the footer region menu on admin pages offers only those regions.

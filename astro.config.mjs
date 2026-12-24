@@ -73,6 +73,8 @@ export default defineConfig({
       enabled: true,
     },
     imageService: 'passthrough',
+    // Astro's handler plus the entrypoint the main site calls (src/worker.ts).
+    workerEntryPoint: { path: 'src/worker.ts', namedExports: ['MemberData'] },
   }),
   vite: {
     plugins: [mainSiteProxy(devEnv.MAIN_DEV_ORIGIN || 'http://localhost:8787')],
